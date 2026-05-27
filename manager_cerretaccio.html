@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Villa Cerretaccio - Check-in Digitale</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<style>
+:root{--primary:#2563eb;--primary-dark:#1d4ed8;--secondary:#64748b;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--bg:#f1f5f9;--card:#ffffff;--text:#1e293b;--border:#e2e8f0;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;}
+.layout{display:flex;min-height:100vh;}
+.sidebar{width:260px;background:var(--card);border-right:1px solid var(--border);padding:24px 16px;position:fixed;height:100vh;overflow-y:auto;z-index:100;}
+.logo{font-size:20px;font-weight:800;color:var(--primary);margin-bottom:32px;display:flex;align-items:center;gap:10px;}
+.nav-item{padding:12px 16px;border-radius:8px;cursor:pointer;margin-bottom:4px;display:flex;align-items:center;gap:12px;font-weight:500;color:var(--secondary);transition:all .2s;}
+.nav-item:hover,.nav-item.active{background:#eff6ff;color:var(--primary);}
+.main{flex:1;margin-left:260px;padding:32px;max-width:1400px;}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;flex-wrap:wrap;gap:12px;}
+.header h1{font-size:28px;font-weight:700;}
+.btn{padding:10px 20px;border-radius:8px;border:none;cursor:pointer;font-weight:600;font-size:14px;transition:all .2s;display:inline-flex;align-items:center;gap:8px;}
+.btn-primary{background:var(--primary);color:white;}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-success{background:var(--success);color:white;}
+.btn-warning{background:var(--warning);color:white;}
+.btn-danger{background:var(--danger);color:white;}
+.btn-secondary{background:var(--secondary);color:white;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-bottom:32px;}
+.card{background:var(--card);border-radius:12px;padding:24px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.card-title{font-size:14px;color:var(--secondary);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+.card-value{font-size:32px;font-weight:800;color:var(--text);}
+.card-sub{font-size:13px;color:var(--secondary);margin-top:4px;}
+.badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;display:inline-block;}
+.badge-green{background:#d1fae5;color:#065f46;}
+.badge-blue{background:#dbeafe;color:#1e40af;}
+.badge-yellow{background:#fef3c7;color:#92400e;}
+.badge-red{background:#fee2e2;color:#991b1b;}
+.badge-gray{background:#f3f4f6;color:#4b5563;}
+.table-container{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:14px;}
+th{text-align:left;padding:12px 16px;border-bottom:2px solid var(--border);font-weight:600;color:var(--secondary);font-size:12px;text-transform:uppercase;}
+td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:hover td{background:#f8fafc;}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+.modal-overlay.active{display:flex;}
+.modal{background:var(--card);border-radius:16px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 25px -5px rgba(0,0,0,.1);}
+.modal-header{padding:24px 24px 0;display:flex;justify-content:space-between;align-items:center;}
+.modal-body{padding:24px;}
+.modal-footer{padding:0 24px 24px;display:flex;justify-content:flex-end;gap:10px;}
+.form-group{margin-bottom:20px;}
+.form-group label{display:block;margin-bottom:6px;font-weight:600;font-size:14px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.close-btn{background:none;border:none;font-size:24px;cursor:pointer;color:var(--secondary);}
+.hidden{display:none!important;}
+.guest-flow{max-width:600px;margin:0 auto;}
+.step{display:none;}
+.step.active{display:block;}
+.step-indicator{display:flex;justify-content:center;margin-bottom:32px;gap:8px;}
+.step-dot{width:32px;height:32px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:white;}
+.step-dot.active{background:var(--primary);}
+.step-dot.done{background:var(--success);}
+.signature-pad{border:2px dashed var(--border);border-radius:8px;width:100%;height:160px;cursor:crosshair;background:#fafafa;}
+.qr-box{text-align:center;padding:20px;}
+.photo-preview{width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);margin-top:8px;}
+.search-box{max-width:400px;margin-bottom:20px;position:relative;}
+.search-box input{width:100%;padding:10px 14px 10px 40px;border:1px solid var(--border);border-radius:8px;}
+.search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--secondary);}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px;}
+.calendar-day-header{text-align:center;font-size:12px;font-weight:700;color:var(--secondary);padding:8px;}
+.calendar-day{aspect-ratio:1;border:1px solid var(--border);border-radius:8px;padding:6px;font-size:13px;position:relative;cursor:pointer;background:var(--card);}
+.calendar-day:hover{background:#eff6ff;}
+.calendar-day.has-event{background:#dbeafe;border-color:var(--primary);font-weight:700;}
+.calendar-day .event-dot{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:var(--primary);}
+.calendar-nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.settings-section{margin-bottom:32px;}
+.settings-section h3{margin-bottom:16px;font-size:18px;}
+.empty-state{text-align:center;padding:60px 20px;color:var(--secondary);}
+.export-options{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+.tax-box{background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;padding:16px;margin-bottom:16px;}
+.tax-amount{font-size:28px;font-weight:800;color:var(--primary);}
+.login-screen{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:2000;}
+.login-box{background:var(--card);padding:40px;border-radius:16px;box-shadow:0 20px 25px -5px rgba(0,0,0,.1);width:100%;max-width:400px;text-align:center;}
+.login-box h2{margin-bottom:24px;font-size:24px;}
+.login-box input{width:100%;padding:12px;margin-bottom:16px;border:1px solid var(--border);border-radius:8px;font-size:16px;}
+.login-box button{width:100%;padding:12px;}
+.config-alert{background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:16px;border-radius:8px;margin-bottom:20px;font-size:14px;}
+.pay-btn{background:linear-gradient(135deg,#0070ba,#005ea6);color:white;padding:14px 24px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:16px;transition:transform .2s;}
+.pay-btn:hover{transform:translateY(-2px);}
+.pay-btn::before{content:"💳";font-size:20px;}
+@media(max-width:768px){.sidebar{width:100%;position:relative;height:auto;}.main{margin-left:0;}.layout{flex-direction:column;}.form-row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-screen">
+  <div class="login-box">
+    <div style="font-size:48px;margin-bottom:16px;">🔐</div>
+    <h2>Area Proprietario</h2>
+    <p style="color:var(--secondary);margin-bottom:20px;font-size:14px;">Inserisci la password per accedere alla dashboard</p>
+    <input type="password" id="login-pw" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn btn-primary" onclick="doLogin()">Accedi</button>
+    <p id="login-error" style="color:var(--danger);margin-top:12px;font-size:13px;"></p>
+    <p style="margin-top:20px;font-size:12px;color:var(--secondary);">Password di default: <strong>1234</strong><br>Puoi cambiarla in Impostazioni</p>
+  </div>
+</div>
+
+<!-- CONFIG WARNING -->
+<div id="config-warning" class="config-alert hidden" style="position:fixed;top:0;left:260px;right:0;z-index:500;">
+  ⚠️ <strong>Firebase non configurato!</strong> Inserisci le credenziali in Impostazioni.
+</div>
+
+<div class="layout">
+<<aside class="sidebar" id="admin-sidebar">
+  <div class="logo">🏡 Villa Cerretaccio</div>
+  <nav>
+    <div class="nav-item active" onclick="showPage('dashboard')">📊 Dashboard</div>
+    <div class="nav-item" onclick="showPage('bookings')">📅 Prenotazioni</div>
+    <div class="nav-item" onclick="showPage('guests')">👥 Ospiti</div>
+    <div class="nav-item" onclick="showPage('calendar')">🗓️ Calendario</div>
+    <div class="nav-item" onclick="showPage('settings')">⚙️ Impostazioni</div>
+    <div class="nav-item" onclick="logout()" style="color:var(--danger);">🚪 Esci</div>
+  </nav>
+  <div style="margin-top:auto;padding-top:32px;border-top:1px solid var(--border);font-size:12px;color:var(--secondary);">
+    ☁️ Sincronizzazione Firebase<br>
+    <span id="conn-status" style="color:var(--success);font-weight:700;">● Online</span>
+  </div>
+</aside>
+
+<<main class="main" id="admin-main">
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page">
+  <div class="header"><h1>Dashboard</h1><button class="btn btn-primary" onclick="openModal('booking')">+ Nuova Prenotazione</button></div>
+  <div class="grid">
+    <div class="card"><div class="card-title">Check-in Oggi</div><div class="card-value" id="dash-checkin">0</div><div class="card-sub" id="dash-checkin-names">-</div></div>
+    <div class="card"><div class="card-title">Check-out Oggi</div><div class="card-value" id="dash-checkout">0</div><div class="card-sub" id="dash-checkout-names">-</div></div>
+    <div class="card"><div class="card-title">Tassa da Riscuotere</div><div class="card-value" id="dash-tax">€0</div><div class="card-sub">Prenotazioni attive</div></div>
+    <div class="card"><div class="card-title">Prenotazioni Totali</div><div class="card-value" id="dash-total">0</div><div class="card-sub">Nel database</div></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h3>Prossimi Arrivi</h3></div>
+    <div class="table-container"><table><thead><tr><th>Ospite</th><th>Arrivo</th><th>Partenza</th><th>Ospiti</th><th>Tassa</th><th>Stato</th><th>Azioni</th></tr></thead><tbody id="dash-upcoming"></tbody></table></div>
+  </div>
+</div>
+
+<!-- BOOKINGS -->
+<div id="page-bookings" class="page hidden">
+  <div class="header"><h1>Prenotazioni</h1><button class="btn btn-primary" onclick="openModal('booking')">+ Nuova Prenotazione</button></div>
+  <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="booking-search" placeholder="Cerca..." oninput="renderBookings()"></div>
+  <div class="card"><div class="table-container"><table><thead><tr><th>Codice</th><th>Ospite</th><th>Email</th><th>Arrivo</th><th>Notti</th><th>Ospiti</th><th>Tassa</th><th>Stato</th><th>Azioni</th></tr></thead><tbody id="bookings-list"></tbody></table></div></div>
+</div>
+
+<!-- GUESTS -->
+<div id="page-guests" class="page hidden">
+  <div class="header"><h1>Ospiti Registrati</h1><div class="export-options"><button class="btn btn-secondary" onclick="exportGuestsCSV()">📄 CSV Allogiati</button><button class="btn btn-secondary" onclick="exportTaxCSV()">💶 Report Tasse</button></div></div>
+  <div class="card"><div class="table-container"><table><thead><tr><th>Nome</th><th>Cognome</th><th>Documento</th><th>Prenotazione</th><th>Data Check-in</th><th>Azioni</th></tr></thead><tbody id="guests-list"></tbody></table></div></div>
+</div>
+
+<!-- CALENDAR -->
+<div id="page-calendar" class="page hidden">
+  <div class="header"><h1>Calendario</h1></div>
+  <div class="card">
+    <div class="calendar-nav"><button class="btn btn-outline" onclick="changeMonth(-1)">◀</button><h3 id="cal-month-year"></h3><button class="btn btn-outline" onclick="changeMonth(1)">▶</button></div>
+    <div class="calendar-grid" id="cal-header"></div><div class="calendar-grid" id="cal-days"></div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page hidden">
+  <div class="header"><h1>Impostazioni</h1></div>
+  
+  <div class="card settings-section">
+    <h3>🏡 Dati Struttura</h3>
+    <div class="form-group"><label>Nome Villa</label><input type="text" id="s-name" value="Villa Cerretaccio"></div>
+    <div class="form-row"><div class="form-group"><label>Città</label><input type="text" id="s-city"></div><div class="form-group"><label>Telefono</label><input type="text" id="s-phone"></div></div>
+  </div>
+
+  <div class="card settings-section">
+    <h3>💶 Tassa di Soggiorno & PayPal</h3>
+    <div class="form-row"><div class="form-group"><label>€ per persona/notte</label><input type="number" step="0.5" id="s-taxrate" value="2.00"></div><div class="form-group"><label>Bambini esenti fino a</label><input type="number" id="s-exemptage" value="12"></div></div>
+    <div class="form-group"><label>Username PayPal.Me</label><input type="text" id="s-paypal" placeholder="iltuonome (senza paypal.me/)"></div>
+    <p style="font-size:12px;color:var(--secondary);">Crea il tuo link gratuito su <a href="https://www.paypal.com/paypalme/" target="_blank">paypal.com/paypalme</a></p>
+  </div>
+
+  <div class="card settings-section">
+    <h3>🔐 Sicurezza</h3>
+    <div class="form-group"><label>Password Dashboard</label><input type="text" id="s-password" value="1234"></div>
+  </div>
+
+  <div class="card settings-section">
+    <h3>🔗 Link Pubblico per Ospiti</h3>
+    <p style="font-size:13px;color:var(--secondary);margin-bottom:12px;">Condividi questo link o QR code con i tuoi ospiti per il check-in remoto.</p>
+    <div class="qr-box"><div id="settings-qrcode"></div></div>
+    <div class="form-group" style="margin-top:12px;"><label>URL Check-in Ospite</label><input type="text" id="share-url" readonly onclick="this.select()"></div>
+    <button class="btn btn-secondary" onclick="copyShareLink()">📋 Copia Link</button>
+  </div>
+
+  <button class="btn btn-primary" onclick="saveSettings()" style="margin-bottom:40px;">Salva Tutte le Impostazioni</button>
+</div>
+
+</main>
+</div>
+
+<!-- GUEST CHECK-IN PAGE (PUBLIC) -->
+<div id="guest-page" class="hidden" style="background:var(--bg);min-height:100vh;padding:20px;">
+  <div style="max-width:600px;margin:0 auto;">
+    <div style="text-align:center;padding:24px 0;">
+      <div style="font-size:32px;margin-bottom:8px;">🏡</div>
+      <h1 id="guest-villa-name" style="font-size:24px;">Villa Cerretaccio</h1>
+      <p style="color:var(--secondary);font-size:14px;">Check-in digitale - Compila i dati prima del tuo arrivo</p>
+    </div>
+
+    <div class="card guest-flow">
+      <div class="step-indicator">
+        <div class="step-dot active" id="gdot-1">1</div><div class="step-dot" id="gdot-2">2</div><div class="step-dot" id="gdot-3">3</div><div class="step-dot" id="gdot-4">4</div><div class="step-dot" id="gdot-5">5</div>
+      </div>
+
+      <div class="step active" id="gst-1">
+        <h2 style="text-align:center;margin-bottom:8px;">Benvenuto!</h2>
+        <p style="text-align:center;color:var(--secondary);margin-bottom:24px;">Inserisci il codice prenotazione o la tua email.</p>
+        <div class="form-group"><label>Codice / Email</label><input type="text" id="g-code" placeholder="Es: P001 o mario@email.it"></div>
+        <button class="btn btn-primary" style="width:100%;" onclick="guestStep1()">Verifica</button>
+        <p id="g-error" style="color:var(--danger);text-align:center;margin-top:12px;font-size:14px;"></p>
+      </div>
+
+      <div class="step" id="gst-2">
+        <h2 style="margin-bottom:16px;">Dati Personali</h2>
+        <div class="form-row"><div class="form-group"><label>Nome *</label><input type="text" id="gx-name"></div><div class="form-group"><label>Cognome *</label><input type="text" id="gx-surname"></div></div>
+        <div class="form-row"><div class="form-group"><label>Sesso *</label><select id="gx-gender"><option value="M">Maschio</option><option value="F">Femmina</option></select></div><div class="form-group"><label>Data Nascita *</label><input type="date" id="gx-dob"></div></div>
+        <div class="form-row"><div class="form-group"><label>Luogo Nascita *</label><input type="text" id="gx-pob"></div><div class="form-group"><label>Provincia</label><input type="text" id="gx-province" maxlength="2"></div></div>
+        <div class="form-row"><div class="form-group"><label>Nazionalità *</label><input type="text" id="gx-nationality" value="Italiana"></div><div class="form-group"><label>Codice Fiscale</label><input type="text" id="gx-cf" maxlength="16"></div></div>
+        <div class="form-group"><label>Indirizzo Residenza *</label><input type="text" id="gx-address"></div>
+        <div style="display:flex;gap:10px;"><button class="btn btn-outline" style="flex:1;" onclick="gPrev(1)">Indietro</button><button class="btn btn-primary" style="flex:1;" onclick="guestStep2()">Avanti</button></div>
+      </div>
+
+      <div class="step" id="gst-3">
+        <h2 style="margin-bottom:16px;">Documento d'Identità</h2>
+        <div class="form-row"><div class="form-group"><label>Tipo *</label><select id="gx-doctype"><option value="CI">Carta Identità</option><option value="PS">Patente</option><option value="PP">Passaporto</option><option value="CE">Permesso/Carta UE</option></select></div><div class="form-group"><label>Numero *</label><input type="text" id="gx-docnum"></div></div>
+        <div class="form-row"><div class="form-group"><label>Rilasciato da *</label><input type="text" id="gx-issuer" placeholder="Comune di..."></div><div class="form-group"><label>Data Rilascio *</label><input type="date" id="gx-issue"></div></div>
+        <div class="form-group"><label>Scadenza *</label><input type="date" id="gx-expiry"></div>
+        <div style="display:flex;gap:10px;"><button class="btn btn-outline" style="flex:1;" onclick="gPrev(2)">Indietro</button><button class="btn btn-primary" style="flex:1;" onclick="guestStep3()">Avanti</button></div>
+      </div>
+
+      <div class="step" id="gst-4">
+        <h2 style="margin-bottom:16px;">Firma Digitale</h2>
+        <p style="margin-bottom:12px;color:var(--secondary);font-size:14px;">Firma nel riquadro per confermare i dati.</p>
+        <canvas id="guest-sig" class="signature-pad"></canvas>
+        <div style="display:flex;gap:10px;margin-top:12px;"><button class="btn btn-outline" onclick="clearGuestSig()">Cancella</button><button class="btn btn-outline" style="flex:1;" onclick="gPrev(3)">Indietro</button><button class="btn btn-primary" style="flex:1;" onclick="guestStep4()">Conferma</button></div>
+      </div>
+
+      <div class="step" id="gst-5">
+        <div style="text-align:center;padding:20px;">
+          <div style="font-size:48px;margin-bottom:16px;">✅</div>
+          <h2>Check-in Completato!</h2>
+          <div id="g-tax-box" class="tax-box" style="margin-top:20px;text-align:left;"></div>
+          <button class="btn btn-primary" style="margin-top:20px;width:100%;" onclick="resetGuestFlow()">Nuovo Check-in</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BOOKING -->
+<div class="modal-overlay" id="modal-booking"><div class="modal">
+  <div class="modal-header"><h2 id="modal-title">Nuova Prenotazione</h2><button class="close-btn" onclick="closeModal('booking')">&times;</button></div>
+  <div class="modal-body">
+    <input type="hidden" id="b-id">
+    <div class="form-row"><div class="form-group"><label>Nome *</label><input type="text" id="b-name"></div><div class="form-group"><label>Email *</label><input type="email" id="b-email"></div></div>
+    <div class="form-row"><div class="form-group"><label>Telefono</label><input type="tel" id="b-phone"></div><div class="form-group"><label>Ospiti Totali *</label><input type="number" id="b-guests" min="1" value="2"></div></div>
+    <div class="form-row"><div class="form-group"><label>Bambini Esenti</label><input type="number" id="b-children" min="0" value="0"></div><div class="form-group"><label>Stato Tassa</label><select id="b-taxstatus"><option value="non richiesto">Da richiedere</option><option value="richiesto">Richiesta</option><option value="pagato">Pagata</option></select></div></div>
+    <div class="form-row"><div class="form-group"><label>Arrivo *</label><input type="date" id="b-checkin"></div><div class="form-group"><label>Partenza *</label><input type="date" id="b-checkout"></div></div>
+    <div class="form-group"><label>Note</label><textarea id="b-notes" rows="2"></textarea></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('booking')">Annulla</button><button class="btn btn-primary" onclick="saveBooking()">Salva</button></div>
+</div></div>
+
+<!-- MODAL TAX -->
+<div class="modal-overlay" id="modal-tax"><div class="modal" style="max-width:520px;">
+  <div class="modal-header"><h2>Tassa di Soggiorno</h2><button class="close-btn" onclick="closeModal('tax')">&times;</button></div>
+  <div class="modal-body" id="tax-body"></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('tax')">Chiudi</button></div>
+</div></div>
+
+<script>
+// ===================== FIREBASE CONFIG (VILLA CERRETACCIO) =====================
+const firebaseConfig = {
+  apiKey: "AIzaSyD2wtaI7lnhZaET1AK4DGPZRNxH0nEJAWU",
+  authDomain: "villa-cerretaccio.firebaseapp.com",
+  projectId: "villa-cerretaccio",
+  storageBucket: "villa-cerretaccio.firebasestorage.app",
+  messagingSenderId: "30811240349",
+  appId: "1:30811240349:web:881d33a12ffe01aea6a174"
+};
+
+// ===================== DATA & STATE =====================
+let db = null;
+let settings = {};
+let bookingsCache = [];
+let guestsCache = [];
+let activeBooking = null;
+let gSigData = '';
+
+const DEFAULT_SETTINGS = {
+  name: 'Villa Cerretaccio', city: '', phone: '',
+  tax_rate: '2.00', tax_exempt_age: '12', paypal_user: '',
+  admin_password: '1234'
+};
+
+// ===================== INIT =====================
+window.onload = function() {
+  if (location.hash === '#checkin') {
+    document.getElementById('admin-sidebar').classList.add('hidden');
+    document.getElementById('admin-main').classList.add('hidden');
+    document.getElementById('guest-page').classList.remove('hidden');
+    document.getElementById('login-screen').classList.add('hidden');
+    initFirebaseGuest();
+  } else {
+    document.getElementById('guest-page').classList.add('hidden');
+    checkLogin();
+    initFirebaseAdmin();
+  }
+};
+
+function initFirebaseAdmin() {
+  try {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    document.getElementById('config-warning').classList.add('hidden');
+    listenData();
+  } catch(e) {
+    console.error(e);
+    settings = JSON.parse(localStorage.getItem('vm_settings') || JSON.stringify(DEFAULT_SETTINGS));
+    renderAll();
+  }
+}
+
+function initFirebaseGuest() {
+  try {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    db.collection('settings').doc('config').get().then(doc => {
+      if(doc.exists) settings = doc.data();
+      else settings = DEFAULT_SETTINGS;
+      document.getElementById('guest-villa-name').textContent = settings.name || 'Villa Cerretaccio';
+    });
+    db.collection('bookings').get().then(snap => {
+      bookingsCache = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    });
+  } catch(e) {
+    settings = DEFAULT_SETTINGS;
+    document.getElementById('guest-villa-name').textContent = 'Villa Cerretaccio';
+  }
+}
+
+function listenData() {
+  if(!db) return;
+  db.collection('settings').doc('config').onSnapshot(doc => {
+    if(doc.exists) settings = doc.data();
+    else settings = DEFAULT_SETTINGS;
+    updateSettingsUI();
+    renderAll();
+  });
+  db.collection('bookings').onSnapshot(snap => {
+    bookingsCache = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    renderAll();
+  });
+  db.collection('guests').onSnapshot(snap => {
+    guestsCache = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    renderGuests();
+  });
+}
+
+// ===================== LOGIN =====================
+function checkLogin() {
+  if(localStorage.getItem('vm_admin_pw')) document.getElementById('login-screen').classList.add('hidden');
+}
+function doLogin() {
+  const input = document.getElementById('login-pw').value;
+  const correct = settings.admin_password || '1234';
+  if(input === correct) {
+    localStorage.setItem('vm_admin_pw', 'yes');
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('login-error').textContent = '';
+  } else {
+    document.getElementById('login-error').textContent = 'Password errata';
+  }
+}
+function logout() { localStorage.removeItem('vm_admin_pw'); location.reload(); }
+
+// ===================== NAV / PAGES =====================
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+  document.getElementById('page-'+page).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if(event && event.target) event.target.classList.add('active');
+  renderAll();
+}
+function renderAll() { renderDashboard(); renderBookings(); renderCalendar(); }
+
+// ===================== UTILS =====================
+function fmtDate(d) { 
+  if(!d) return '-';
+  let iso;
+  if(d.toDate) iso = d.toDate().toISOString().split('T')[0];
+  else iso = new Date(d).toISOString().split('T')[0];
+  const [y,m,day] = iso.split('-');
+  return `${day}/${m}/${y}`;
+}
+function isoDate(d) { 
+  if(!d) return '';
+  if(d.toDate) return d.toDate().toISOString().split('T')[0];
+  return new Date(d).toISOString().split('T')[0];
+}
+function nights(checkin, checkout) {
+  if(!checkin || !checkout) return 0;
+  const d1 = new Date(isoDate(checkin)); 
+  const d2 = new Date(isoDate(checkout));
+  return Math.max(0, Math.round((d2 - d1) / 86400000));
+}
+function calcTax(b) {
+  const rate = parseFloat(settings.tax_rate || 0);
+  if(!rate || !b) return 0;
+  const n = nights(b.checkin, b.checkout);
+  const taxable = Math.max(0, (parseInt(b.guests)||0) - (parseInt(b.children_exempt)||0));
+  return taxable * n * rate;
+}
+function paypalLink(amount) {
+  const user = (settings.paypal_user || '').trim();
+  if(!user || amount <= 0) return null;
+  return `https://www.paypal.com/paypalme/${user}/${amount.toFixed(2)}EUR`;
+}
+function badge(status) {
+  const map = {'confirmed':'<<span class="badge badge-blue">Confermata</span>','checked-in':'<<span class="badge badge-green">Check-in</span>','checked-out':'<<span class="badge badge-gray">Check-out</span>','cancelled':'<<span class="badge badge-red">Cancellata</span>'};
+  return map[status] || `<span class="badge badge-gray">${status}</span>`;
+}
+function badgeTax(s) { 
+  if(s==='pagato') return '<span class="badge badge-green">Pagata</span>'; 
+  if(s==='richiesto') return '<span class="badge badge-yellow">Richiesta</span>'; 
+  return '<span class="badge badge-gray">Da richiedere</span>'; 
+}
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+  const today = isoDate(new Date());
+  const checkins = bookingsCache.filter(b => isoDate(b.checkin) === today && b.status !== 'cancelled');
+  const checkouts = bookingsCache.filter(b => isoDate(b.checkout) === today && b.status !== 'cancelled');
+  const current = bookingsCache.filter(b => isoDate(b.checkin) <= today && isoDate(b.checkout) > today && b.status !== 'cancelled');
+  const pendingTax = current.reduce((sum, b) => sum + (b.tax_status !== 'pagato' ? calcTax(b) : 0), 0);
+  
+  document.getElementById('dash-checkin').textContent = checkins.length;
+  document.getElementById('dash-checkin-names').textContent = checkins.map(b=>b.name).join(', ') || 'Nessun arrivo';
+  document.getElementById('dash-checkout').textContent = checkouts.length;
+  document.getElementById('dash-checkout-names').textContent = checkouts.map(b=>b.name).join(', ') || 'Nessuna partenza';
+  document.getElementById('dash-tax').textContent = '€'+pendingTax.toFixed(0);
+  document.getElementById('dash-total').textContent = bookingsCache.filter(b=>b.status!=='cancelled').length;
+
+  const upcoming = bookingsCache.filter(b => isoDate(b.checkin) >= today && b.status !== 'cancelled')
+    .sort((a,b)=>isoDate(a.checkin).localeCompare(isoDate(b.checkin))).slice(0,5);
+  document.getElementById('dash-upcoming').innerHTML = upcoming.map(b => {
+    const t = calcTax(b);
+    return `<tr><td><strong>${b.name}</strong></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>€${t.toFixed(2)} ${badgeTax(b.tax_status)}</td><td>${badge(b.status)}</td><td><button class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="editBooking('${b.id}')">Modifica</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--secondary);">Nessuna prenotazione</td></tr>';
+}
+
+// ===================== BOOKINGS =====================
+function renderBookings() {
+  const search = (document.getElementById('booking-search').value || '').toLowerCase();
+  let list = [...bookingsCache].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+  if(search) list = list.filter(b => (b.name||'').toLowerCase().includes(search) || (b.email||'').toLowerCase().includes(search));
+  document.getElementById('bookings-list').innerHTML = list.map(b => {
+    const t = calcTax(b); 
+    const n = nights(b.checkin, b.checkout);
+    return `<tr><td><code>${b.code || b.id.slice(0,6)}</code></td><td><strong>${b.name}</strong></td><td>${b.email}<br><small style="color:var(--secondary)">${b.phone||'-'}</small></td><td>${fmtDate(b.checkin)}</td><td>${n}</td><td>${b.guests} <small>(${(b.children_exempt||0)} es.)</small></td><td>€${t.toFixed(2)}<<br>${badgeTax(b.tax_status)}</td><td>${badge(b.status)}</td><td><button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="editBooking('${b.id}')">✏️</button>${t>0?`<button class="btn btn-warning" style="padding:4px 8px;font-size:12px;" onclick="openTaxModal('${b.id}')">💶</button>`:''}<button class="btn btn-success" style="padding:4px 8px;font-size:12px;" onclick="markCheckin('${b.id}')" ${b.status==='checked-in'?'disabled':''}>✓</button><button class="btn btn-danger" style="padding:4px 8px;font-size:12px;" onclick="deleteBooking('${b.id}')">🗑</button></td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="empty-state">Nessuna prenotazione</td></tr>';
+}
+
+function openModal(type) { document.getElementById('modal-'+type).classList.add('active'); }
+function closeModal(type) { document.getElementById('modal-'+type).classList.remove('active'); if(type==='booking') resetBookingForm(); }
+function resetBookingForm() {
+  document.getElementById('b-id').value='';
+  ['b-name','b-email','b-phone','b-guests','b-children','b-checkin','b-checkout','b-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('b-taxstatus').value='non richiesto';
+  document.getElementById('modal-title').textContent='Nuova Prenotazione';
+}
+
+function saveBooking() {
+  const id = document.getElementById('b-id').value;
+  const code = id ? null : 'P' + Math.random().toString(36).substr(2,4).toUpperCase();
+  const data = {
+    name: document.getElementById('b-name').value,
+    email: document.getElementById('b-email').value,
+    phone: document.getElementById('b-phone').value,
+    guests: parseInt(document.getElementById('b-guests').value)||1,
+    children_exempt: parseInt(document.getElementById('b-children').value)||0,
+    tax_status: document.getElementById('b-taxstatus').value,
+    checkin: document.getElementById('b-checkin').value,
+    checkout: document.getElementById('b-checkout').value,
+    notes: document.getElementById('b-notes').value,
+    status: 'confirmed',
+    createdAt: new Date().toISOString()
+  };
+  if(!data.name||!data.email||!data.checkin||!data.checkout){ alert('Compila i campi obbligatori'); return; }
+  
+  if(db) {
+    if(id) db.collection('bookings').doc(id).update(data);
+    else db.collection('bookings').add({...data, code});
+    closeModal('booking');
+  }
+}
+function editBooking(id) {
+  const b = bookingsCache.find(x=>x.id===id); if(!b) return;
+  document.getElementById('b-id').value=b.id;
+  document.getElementById('b-name').value=b.name;
+  document.getElementById('b-email').value=b.email;
+  document.getElementById('b-phone').value=b.phone||'';
+  document.getElementById('b-guests').value=b.guests;
+  document.getElementById('b-children').value=b.children_exempt||0;
+  document.getElementById('b-taxstatus').value=b.tax_status||'non richiesto';
+  document.getElementById('b-checkin').value=isoDate(b.checkin);
+  document.getElementById('b-checkout').value=isoDate(b.checkout);
+  document.getElementById('b-notes').value=b.notes||'';
+  document.getElementById('modal-title').textContent='Modifica Prenotazione';
+  openModal('booking');
+}
+function deleteBooking(id) { if(!confirm('Eliminare?')) return; if(db) db.collection('bookings').doc(id).delete(); }
+function markCheckin(id) { if(db) db.collection('bookings').doc(id).update({status:'checked-in'}); }
+
+// ===================== TAX MODAL =====================
+function openTaxModal(id) {
+  const b = bookingsCache.find(x=>x.id===id); if(!b) return;
+  const amount = calcTax(b); 
+  const n = nights(b.checkin, b.checkout);
+  const paypal = paypalLink(amount);
+  let html = `<div class="tax-box"><div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:14px;color:var(--secondary);">Importo calcolato</span><span class="tax-amount">€ ${amount.toFixed(2)}</span></div><div style="font-size:13px;color:var(--secondary);margin-top:8px;">${b.guests} ospiti − ${b.children_exempt||0} esenti = <strong>${Math.max(0,b.guests-(b.children_exempt||0))} tassabili</strong><br>${n} notti × €${settings.tax_rate||0} = €${amount.toFixed(2)}</div></div>`;
+  if(paypal) html += `<div class="form-group"><label>Link PayPal generato</label><input type="text" value="${paypal}" readonly onclick="this.select()"></div>`;
+  html += `<div style="display:flex;flex-direction:column;gap:10px;"><button class="btn btn-success" onclick="sendTaxWhatsApp('${b.id}')">💬 Invia WhatsApp</button><button class="btn btn-secondary" onclick="sendTaxMailto('${b.id}')">✉️ Apri Email</button><button class="btn btn-outline" onclick="copyTaxMsg('${b.id}')">📋 Copia Messaggio</button><hr style="margin:8px 0;"><button class="btn btn-success" onclick="markTaxPaid('${b.id}')">✓ Segna come Pagata</button></div>`;
+  document.getElementById('tax-body').innerHTML = html;
+  openModal('tax');
+}
+function sendTaxWhatsApp(id) {
+  const b = bookingsCache.find(x=>x.id===id); 
+  const amount=calcTax(b); 
+  const paypal=paypalLink(amount);
+  const text=encodeURIComponent(`Gentile ${b.name},\n\nper la prenotazione ${b.code||b.id.slice(0,6)} la tassa di soggiorno è di € ${amount.toFixed(2)}.\n\nPaga comodamente qui:\n${paypal||'contattaci'}\n\nGrazie!`);
+  window.open(`https://wa.me/?text=${text}`,'_blank');
+}
+function sendTaxMailto(id) {
+  const b = bookingsCache.find(x=>x.id===id); 
+  const amount=calcTax(b); 
+  const paypal=paypalLink(amount);
+  window.open(`mailto:${b.email}?subject=${encodeURIComponent('Tassa soggiorno - Prenotazione '+(b.code||''))}&body=${encodeURIComponent(`Gentile ${b.name},\n\ntassa di soggiorno € ${amount.toFixed(2)}.\nPaga qui: ${paypal||'contattaci'}\n\nGrazie!`)}`);
+}
+function copyTaxMsg(id) {
+  const b = bookingsCache.find(x=>x.id===id); 
+  const amount=calcTax(b); 
+  const paypal=paypalLink(amount);
+  navigator.clipboard.writeText(`Gentile ${b.name}, per la prenotazione ${b.code||b.id.slice(0,6)} la tassa di soggiorno è di € ${amount.toFixed(2)}. Paga qui: ${paypal||'contattaci'}. Grazie!`).then(()=>alert('📋 Messaggio copiato!'));
+}
+function markTaxPaid(id) { if(db) db.collection('bookings').doc(id).update({tax_status:'pagato'}); closeModal('tax'); }
+
+// ===================== GUESTS =====================
+function renderGuests() {
+  document.getElementById('guests-list').innerHTML = guestsCache.map(g => {
+    const b = bookingsCache.find(x=>x.id===g.bookingId);
+    return `<tr><td>${g.name}</td><td>${g.surname}</td><td>${g.docType} ${g.docNum}</td><td><code>${b?b.code||b.id.slice(0,6):g.bookingId.slice(0,6)}</code> ${b?b.name:''}</td><td>${fmtDate(g.checkinDate)}</td><td><button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="alert('${g.name} ${g.surname}\nDoc: ${g.docType} ${g.docNum}\nNato: ${g.dob} a ${g.pob}')">👁️</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty-state">Nessun ospite</td></tr>';
+}
+
+// ===================== CALENDAR =====================
+let calCurrent = new Date();
+function renderCalendar() {
+  const year = calCurrent.getFullYear(), month = calCurrent.getMonth();
+  document.getElementById('cal-month-year').textContent = calCurrent.toLocaleString('it-IT',{month:'long', year:'numeric'});
+  document.getElementById('cal-header').innerHTML = ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'].map(d=>`<div class="calendar-day-header">${d}</div>`).join('');
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const today = isoDate(new Date());
+  let html = '';
+  for(let i=0;i<firstDay;i++) html += '<div class="calendar-day" style="visibility:hidden"></div>';
+  for(let d=1; d<=daysInMonth; d++) {
+    const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const ev = bookingsCache.filter(b => isoDate(b.checkin)===ds || isoDate(b.checkout)===ds || (isoDate(b.checkin)<=ds && isoDate(b.checkout)>ds));
+    html += `<div class="calendar-day ${ev.length?'has-event':''}"><div>${d}</div>${ev.length?`<div style="font-size:10px;margin-top:4px;color:var(--primary);font-weight:600;">${ev.length} pren.</div>`:''}${ev.length?'<div class="event-dot"></div>':''}</div>`;
+  }
+  document.getElementById('cal-days').innerHTML = html;
+}
+function changeMonth(delta) { calCurrent.setMonth(calCurrent.getMonth()+delta); renderCalendar(); }
+
+// ===================== SETTINGS =====================
+function updateSettingsUI() {
+  document.getElementById('s-name').value = settings.name || 'Villa Cerretaccio';
+  document.getElementById('s-city').value = settings.city || '';
+  document.getElementById('s-phone').value = settings.phone || '';
+  document.getElementById('s-taxrate').value = settings.tax_rate || '2.00';
+  document.getElementById('s-exemptage').value = settings.tax_exempt_age || '12';
+  document.getElementById('s-paypal').value = settings.paypal_user || '';
+  document.getElementById('s-password').value = settings.admin_password || '1234';
+  
+  const url = window.location.href.split('#')[0] + '#checkin';
+  document.getElementById('share-url').value = url;
+  document.getElementById('settings-qrcode').innerHTML = '';
+  new QRCode(document.getElementById('settings-qrcode'), {text:url, width:180, height:180, colorDark:'#1e293b', colorLight:'#ffffff'});
+}
+function saveSettings() {
+  const newSettings = {
+    name: document.getElementById('s-name').value,
+    city: document.getElementById('s-city').value,
+    phone: document.getElementById('s-phone').value,
+    tax_rate: document.getElementById('s-taxrate').value,
+    tax_exempt_age: document.getElementById('s-exemptage').value,
+    paypal_user: document.getElementById('s-paypal').value,
+    admin_password: document.getElementById('s-password').value || '1234'
+  };
+  if(db) db.collection('settings').doc('config').set(newSettings);
+}
+function copyShareLink() { navigator.clipboard.writeText(document.getElementById('share-url').value).then(()=>alert('Link copiato!')); }
+
+// ===================== EXPORTS =====================
+function exportGuestsCSV() {
+  if(!guestsCache.length){ alert('Nessun ospite'); return; }
+  const headers = ['Nome','Cognome','Sesso','Data_Nascita','Luogo_Nascita','Provincia','Nazionalita','CF','Residenza','Tipo_Doc','Numero_Doc','Rilasciato_Da','Data_Rilascio','Scadenza','Prenotazione','Data_Checkin'];
+  const rows = guestsCache.map(g => [g.name,g.surname,g.gender,g.dob,g.pob,g.province,g.nationality,g.cf,g.address,g.docType,g.docNum,g.docIssuer,g.docIssue,g.docExpiry,g.bookingId,g.checkinDate]);
+  let csv = '\uFEFF'+headers.join(';')+'\n'+rows.map(r=>r.join(';')).join('\n');
+  downloadFile(csv,'ospiti_allogiati.csv','text/csv');
+}
+function exportTaxCSV() {
+  const list = bookingsCache.filter(b=>b.status!=='cancelled');
+  if(!list.length){ alert('Nessuna prenotazione'); return; }
+  let csv = '\uFEFFCodice;Nome;Email;Arrivo;Partenza;Notti;Ospiti;Esenti;Tassabili;Importo_Notte;Tassa_Totale;Stato_Pagamento\n';
+  list.forEach(b => {
+    const n=nights(b.checkin,b.checkout); const t=calcTax(b); const taxab=Math.max(0,(b.guests||0)-(b.children_exempt||0));
+    csv += `${b.code||b.id.slice(0,6)};${b.name};${b.email};${isoDate(b.checkin)};${isoDate(b.checkout)};${n};${b.guests};${b.children_exempt||0};${taxab};${settings.tax_rate||0};${t.toFixed(2)};${b.tax_status||'da richiedere'}\n`;
+  });
+  downloadFile(csv,'report_tasse.csv','text/csv');
+}
+function downloadFile(content,filename,mime){ const blob=new Blob([content],{type:mime}); const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url); }
+
+// ===================== GUEST CHECK-IN FLOW =====================
+let gBooking = null;
+function guestStep1() {
+  const code = document.getElementById('g-code').value.trim().toLowerCase();
+  if(!code){ document.getElementById('g-error').textContent='Inserisci un codice o email'; return; }
+  
+  const find = () => {
+    const b = bookingsCache.find(x => (x.code||'').toLowerCase()===code || (x.email||'').toLowerCase()===code);
+    if(!b){ document.getElementById('g-error').textContent='Prenotazione non trovata'; return; }
+    if(b.status==='checked-in'){ document.getElementById('g-error').textContent='Check-in già effettuato'; return; }
+    gBooking = b; document.getElementById('g-error').textContent=''; gNext(2);
+  };
+  
+  if(db && bookingsCache.length === 0) {
+    db.collection('bookings').get().then(snap => {
+      bookingsCache = snap.docs.map(d=>({id:d.id,...d.data()}));
+      find();
+    });
+  } else { find(); }
+}
+function guestStep2() {
+  const req=['gx-name','gx-surname','gx-dob','gx-pob','gx-nationality','gx-address'];
+  for(let id of req) if(!document.getElementById(id).value.trim()){ alert('Compila tutti i campi obbligatori'); return; }
+  gNext(3);
+}
+function guestStep3() {
+  const req=['gx-doctype','gx-docnum','gx-issuer','gx-issue','gx-expiry'];
+  for(let id of req) if(!document.getElementById(id).value.trim()){ alert('Compila tutti i dati del documento'); return; }
+  gNext(4); initGuestSig();
+}
+function guestStep4() {
+  const canvas = document.getElementById('guest-sig');
+  gSigData = canvas.toDataURL();
+  
+  const guestData = {
+    bookingId: gBooking.id,
+    name: document.getElementById('gx-name').value,
+    surname: document.getElementById('gx-surname').value,
+    gender: document.getElementById('gx-gender').value,
+    dob: document.getElementById('gx-dob').value,
+    pob: document.getElementById('gx-pob').value,
+    province: document.getElementById('gx-province').value,
+    nationality: document.getElementById('gx-nationality').value,
+    cf: document.getElementById('gx-cf').value,
+    address: document.getElementById('gx-address').value,
+    docType: document.getElementById('gx-doctype').value,
+    docNum: document.getElementById('gx-docnum').value,
+    docIssuer: document.getElementById('gx-issuer').value,
+    docIssue: document.getElementById('gx-issue').value,
+    docExpiry: document.getElementById('gx-expiry').value,
+    signature: gSigData,
+    checkinDate: isoDate(new Date())
+  };
+  
+  const saveGuest = () => {
+    const amount = calcTax(gBooking);
+    const paypal = paypalLink(amount);
+    
+    let taxHtml = `<strong style="font-size:18px;display:block;margin-bottom:12px;">✅ Check-in registrato con successo!</strong>`;
+    if(amount > 0) {
+      taxHtml += `<div style="background:#dbeafe;border-radius:12px;padding:16px;margin:16px 0;">
+        <div style="font-size:16px;color:var(--secondary);margin-bottom:8px;">Tassa di soggiorno dovuta</div>
+        <div style="font-size:36px;font-weight:800;color:var(--primary);margin-bottom:8px;">€ ${amount.toFixed(2)}</div>
+        <div style="font-size:13px;color:var(--secondary);">Da pagare prima dell'arrivo</div>
+      </div>`;
+      if(paypal) {
+        taxHtml += `<a href="${paypal}" target="_blank" class="pay-btn" style="width:100%;margin-bottom:12px;">Paga € ${amount.toFixed(2)} con PayPal</a>`;
+        taxHtml += `<div style="font-size:12px;color:var(--secondary);word-break:break-all;margin-top:8px;background:var(--bg);padding:8px;border-radius:6px;">Oppure copia questo link:<br><code style="font-size:11px;">${paypal}</code></div>`;
+      } else {
+        taxHtml += `<div style="color:var(--danger);font-size:14px;padding:12px;background:#fee2e2;border-radius:8px;">⚠️ Contatta il proprietario per il pagamento</div>`;
+      }
+    } else {
+      taxHtml += `<div style="color:var(--success);font-weight:700;font-size:18px;padding:16px;">🎉 Nessuna tassa dovuta! A presto!</div>`;
+    }
+    document.getElementById('g-tax-box').innerHTML = taxHtml;
+    
+    if(db) {
+      db.collection('bookings').doc(gBooking.id).update({status:'checked-in'});
+      db.collection('guests').add(guestData);
+    }
+    gNext(5);
+  };
+  saveGuest();
+}
+function gNext(n) {
+  document.querySelectorAll('#guest-page .step').forEach(s=>s.classList.remove('active'));
+  document.getElementById('gst-'+n).classList.add('active');
+  for(let i=1;i<=5;i++){
+    const dot=document.getElementById('gdot-'+i);
+    dot.classList.remove('active','done');
+    if(i<n) dot.classList.add('done');
+    if(i===n) dot.classList.add('active');
+  }
+}
+function gPrev(n){ gNext(n); }
+function resetGuestFlow() {
+  gBooking=null; gSigData='';
+  ['g-code','gx-name','gx-surname','gx-dob','gx-pob','gx-province','gx-nationality','gx-cf','gx-address','gx-docnum','gx-issuer','gx-issue','gx-expiry'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('gx-gender').value='M';
+  document.getElementById('gx-doctype').value='CI';
+  document.getElementById('g-error').textContent='';
+  clearGuestSig(); gNext(1);
+}
+let gSigCtx=null, gDrawing=false;
+function initGuestSig(){
+  const c=document.getElementById('guest-sig');
+  c.width=c.offsetWidth; c.height=c.offsetHeight;
+  gSigCtx=c.getContext('2d'); gSigCtx.strokeStyle='#000'; gSigCtx.lineWidth=2;
+  c.onmousedown=e=>{gDrawing=true;gSigCtx.beginPath();gSigCtx.moveTo(e.offsetX,e.offsetY);};
+  c.onmousemove=e=>{if(gDrawing){gSigCtx.lineTo(e.offsetX,e.offsetY);gSigCtx.stroke();}};
+  c.onmouseup=()=>gDrawing=false;
+  c.ontouchstart=e=>{e.preventDefault();gDrawing=true;const r=c.getBoundingClientRect();gSigCtx.beginPath();gSigCtx.moveTo(e.touches[0].clientX-r.left,e.touches[0].clientY-r.top);};
+  c.ontouchmove=e=>{e.preventDefault();if(gDrawing){const r=c.getBoundingClientRect();gSigCtx.lineTo(e.touches[0].clientX-r.left,e.touches[0].clientY-r.top);gSigCtx.stroke();}};
+  c.ontouchend=()=>gDrawing=false;
+}
+function clearGuestSig(){ const c=document.getElementById('guest-sig'); if(gSigCtx) gSigCtx.clearRect(0,0,c.width,c.height); }
+</script>
+</body>
+</html>
